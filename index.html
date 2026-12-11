@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#100d13">
+    <title>Blight &amp; Bloodline</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Georgia, "Times New Roman", serif;
+        background: #100d13;
+        color: #eadfcf;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(ellipse at 50% 0%, #38252d 0, transparent 52%),
+          linear-gradient(145deg, #100d13, #1d171c 62%, #0c0a0e);
+      }
+
+      main { width: min(100vw, 1280px); padding: 18px; }
+
+      h1 {
+        margin: 0 0 12px;
+        color: #d7b87b;
+        font-size: clamp(1.25rem, 3vw, 2rem);
+        letter-spacing: 0.18em;
+        text-align: center;
+        text-shadow: 0 2px 12px #a63d38;
+      }
+
+      #game {
+        width: 100%;
+        overflow: hidden;
+        border: 1px solid #80664c;
+        box-shadow: 0 18px 70px #000b, inset 0 0 30px #000;
+        background: #151018;
+      }
+
+      #game canvas { display: block; width: 100% !important; height: auto !important; }
+
+      .hint {
+        margin: 10px 0 0;
+        color: #a99a8a;
+        font: 0.82rem/1.5 system-ui, sans-serif;
+        text-align: center;
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>BLIGHT &amp; BLOODLINE</h1>
+      <div id="game" aria-label="Blight and Bloodline game"></div>
+      <p class="hint">A / D or ← / → move · W / ↑ / Space jump · J attack · E interact · C stats · Q brew · Esc close menus</p>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

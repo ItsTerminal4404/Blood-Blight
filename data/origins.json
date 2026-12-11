@@ -1,0 +1,69 @@
+{
+  "origins": [
+    {
+      "id": "human",
+      "name": "Human",
+      "description": "Balanced and trusted in human towns. No sun or silver weakness.",
+      "color": "#c4a36a",
+      "stats": { "vitality": 3, "strength": 3, "bloodline": 2, "speed": 3, "will": 3 },
+      "perks": ["Town Trust", "No Sun Weakness", "No Silver Weakness"]
+    },
+    {
+      "id": "vampire",
+      "name": "Vampire",
+      "description": "Quick and noble of blood; sunlight burns until resisted.",
+      "color": "#b64754",
+      "stats": { "vitality": 2, "strength": 3, "bloodline": 5, "speed": 5, "will": 3 },
+      "perks": ["Feed / Drain", "Daylight Vulnerability"]
+    },
+    {
+      "id": "werewolf",
+      "name": "Werewolf",
+      "description": "A brutal hunter with great strength and vitality.",
+      "color": "#9b7955",
+      "stats": { "vitality": 5, "strength": 5, "bloodline": 2, "speed": 3, "will": 2 },
+      "perks": ["Heavy Claw Attack"]
+    },
+    {
+      "id": "witch",
+      "name": "Witch",
+      "description": "A seeker of forbidden knowledge, skilled in alchemy.",
+      "color": "#9c74bd",
+      "stats": { "vitality": 2, "strength": 2, "bloodline": 3, "speed": 3, "will": 5 },
+      "perks": ["Basic Potion Crafting"]
+    },
+    {
+      "id": "zombie",
+      "name": "Zombie",
+      "description": "Slow, relentless, and immune to poison.",
+      "color": "#72976d",
+      "stats": { "vitality": 5, "strength": 4, "bloodline": 2, "speed": 1, "will": 2 },
+      "perks": ["Poison Immunity", "Slow Movement"]
+    },
+    {
+      "id": "ghost",
+      "name": "Ghost",
+      "description": "A swift wraith with a floaty jump and phase dash.",
+      "color": "#8fc6d1",
+      "stats": { "vitality": 2, "strength": 2, "bloodline": 3, "speed": 5, "will": 5 },
+      "perks": ["Floaty Jump", "Phase Dash"]
+    },
+    {
+      "id": "necromancer",
+      "name": "Necromancer",
+      "description": "Command the dead and bend blood to your will.",
+      "color": "#709b83",
+      "stats": { "vitality": 2, "strength": 2, "bloodline": 5, "speed": 3, "will": 5 },
+      "perks": ["Raise Slain Enemies", "Servant Turning"]
+    }
+  ],
+  "evolutions": [
+    {
+      "id": "plague-doctor",
+      "name": "Plague Doctor",
+      "unlockedBy": "Dark Alchemy",
+      "levelRequired": 3,
+      "hidden": true
+    }
+  ]
+}
