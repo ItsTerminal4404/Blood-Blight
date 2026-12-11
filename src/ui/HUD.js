@@ -48,7 +48,7 @@ export default class HUD {
   makeStatsPanel() {
     const { scene, ui } = this;
     this.statsPanel = scene.add.container(340, 90).setVisible(false);
-    this.statsPanel.add(scene.add.rectangle(0, 0, 430, 465, 0x120e13, 0.97).setOrigin(0).setStrokeStyle(2, 0x80664c));
+    this.statsPanel.add(scene.add.rectangle(0, 0, 470, 465, 0x120e13, 0.97).setOrigin(0).setStrokeStyle(2, 0x80664c));
     this.statsPanel.add(scene.add.text(18, 12, "BLOODLINE & ATTRIBUTES", {
       fontFamily: "Georgia, serif", fontSize: "19px", color: "#d7b87b"
     }));
@@ -59,22 +59,23 @@ export default class HUD {
       const y = 72 + index * 75;
       const name = scene.add.text(18, y, "", { fontFamily: "Georgia, serif", fontSize: "14px", color: "#eadfcf" });
       this.statsPanel.add(name);
-      const coreButton = this.button(this.statsPanel, 350, y - 3, 54, 25, "+ CORE", 0x49332b, () => {
+      const coreButton = this.button(this.statsPanel, 410, y - 3, 54, 25, "+ CORE", 0x49332b, () => {
         if (this.scene.spendCorePoint(key)) this.refreshStats();
       }, 10);
       const subs = substats.map((substat, subIndex) => {
-        const text = scene.add.text(20 + subIndex * 130, y + 27, "", {
+        const x = 18 + subIndex * 145;
+        const text = scene.add.text(x, y + 27, "", {
           fontFamily: "Arial", fontSize: "9px", color: "#aa9b8b"
         });
         this.statsPanel.add(text);
-        const button = this.button(this.statsPanel, 100 + subIndex * 130, y + 25, 30, 20, "+", 0x332b33, () => {
+        const button = this.button(this.statsPanel, x + 116, y + 25, 28, 20, "+", 0x332b33, () => {
           if (this.scene.spendSubstat(key, substat)) this.refreshStats();
         }, 12);
         return { substat, text, button };
       });
       this.statRows.push({ key, label, name, coreButton, subs });
     });
-    this.statsPanel.add(this.button(this.statsPanel, 372, 431, 42, 24, "X", 0x572d34, () => this.toggleStats(), 12));
+    this.button(this.statsPanel, 450, 431, 42, 24, "X", 0x572d34, () => this.toggleStats(), 12);
     ui.add(this.statsPanel);
   }
 

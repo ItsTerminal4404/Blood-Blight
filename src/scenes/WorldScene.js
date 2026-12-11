@@ -60,9 +60,9 @@ export default class WorldScene extends Phaser.Scene {
     }).setScrollFactor(0).setPosition(500, 630).setDepth(99);
     this.physics.add.collider(this.player, this.platforms);
     this.enemies.forEach((enemy) => this.physics.add.collider(enemy, this.platforms));
-    this.physics.add.overlap(this.player, this.enemies, (_, enemy) => {
+    this.enemies.forEach((enemy) => this.physics.add.overlap(this.player, enemy, () => {
       if (enemy.active) this.touchEnemy(enemy);
-    });
+    }));
     this.input.keyboard.on("keydown-SPACE", () => this.jump());
     this.input.keyboard.on("keydown-UP", () => this.jump());
     this.input.keyboard.on("keydown-W", () => this.jump());
@@ -139,6 +139,7 @@ export default class WorldScene extends Phaser.Scene {
   createPlayer() {
     const color = Number.parseInt(this.origin.color.slice(1), 16);
     this.player = this.add.rectangle(160, 560, 32, 48, color);
+    this.facing = 1;
     this.physics.add.existing(this.player);
     this.player.body.setSize(25, 45);
     this.player.body.setCollideWorldBounds(true);
@@ -212,8 +213,8 @@ export default class WorldScene extends Phaser.Scene {
     const right = this.cursors.right.isDown || this.keys.D.isDown;
     const speed = this.origin.id === "zombie" ? 92 : 165 + this.playerState.stats.speed * 8;
     this.player.body.setVelocityX(left ? -speed : right ? speed : 0);
-    if (left) this.player.setFlipX(true);
-    if (right) this.player.setFlipX(false);
+    if (left) this.facing = -1;
+    if (right) this.facing = 1;
   }
 
   updateCycle(delta) {
@@ -293,11 +294,10 @@ export default class WorldScene extends Phaser.Scene {
   phaseDash() {
     if (this.origin.id !== "ghost" && this.playerState.substats["Shadow Step"] === 0) return;
     if (this.raidActive || this.playerState.essence < 5) return;
-    const direction = this.player.flipX ? -1 : 1;
+    const direction = this.facing;
     const multiplier = this.playerState.substats["Bat / Mist Form"] ? 2 : 1.5;
     this.playerState.essence -= 5;
     this.player.body.setVelocityX(direction * 360 * multiplier);
-    this.playerState.health = Math.max(0, this.playerState.health - (this.playerState.substats.Blur ? 0 : 0));
   }
 
   attack() {
@@ -324,6 +324,7 @@ export default class WorldScene extends Phaser.Scene {
     if (!enemy.active || this.time.now - (enemy.lastTouch ?? 0) < 1000) return;
     enemy.lastTouch = this.time.now;
     this.damagePlayer(5);
+    if (enemy.name === "Bog Hound") this.damagePlayer(4, "poison");
   }
 
   killEnemy(enemy) {
@@ -495,9 +496,10 @@ export default class WorldScene extends Phaser.Scene {
     }
   }
 
-  damagePlayer(amount) {
-    if (this.origin.id === "zombie" && this.playerState.substats["Toxin Immunity"]) return;
-    const reduction = this.origin.id === "human" ? 0.08 : 0;
+  damagePlayer(amount, type = "physical") {
+    if (type === "poison" && (this.origin.id === "zombie" || this.playerState.substats["Toxin Immunity"])) return;
+    const reduction = Math.min(0.9, (this.origin.id === "human" ? 0.08 : 0) +
+      (type === "physical" ? this.playerState.substats.Blur * 0.08 : 0));
     this.playerState.health = Math.max(0, this.playerState.health - amount * (1 - reduction));
     this.checkPlayerDeath();
   }
