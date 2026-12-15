@@ -15,6 +15,7 @@ export default class HUD {
     this.makeInteractionPanel();
     this.makeRaidPanel();
     scene.input.keyboard.on("keydown-C", () => this.toggleStats());
+    scene.input.keyboard.on("keydown-K", () => this.toggleStats());
     scene.input.keyboard.on("keydown-ESC", () => this.closePanels());
   }
 
@@ -43,40 +44,112 @@ export default class HUD {
       fontFamily: "Arial", fontSize: "10px", color: "#d7c6ad", align: "right", lineSpacing: 4
     }).setOrigin(1, 0);
     ui.add(this.reputation);
+    this.statsHint.setText("K · 5-STAT TREE");
+    const mute = document.createElement("button");
+    mute.className = "mute-toggle";
+    mute.textContent = "SOUND ON";
+    mute.addEventListener("click", () => {
+      const muted = this.scene.soundFX?.toggleMuted() ?? false;
+      mute.textContent = muted ? "SOUND MUTED" : "SOUND ON";
+    });
+    document.querySelector("#game").appendChild(mute);
   }
 
   makeStatsPanel() {
-    const { scene, ui } = this;
-    this.statsPanel = scene.add.container(340, 90).setVisible(false);
-    this.statsPanel.add(scene.add.rectangle(0, 0, 470, 465, 0x120e13, 0.97).setOrigin(0).setStrokeStyle(2, 0x80664c));
-    this.statsPanel.add(scene.add.text(18, 12, "BLOODLINE & ATTRIBUTES", {
-      fontFamily: "Georgia, serif", fontSize: "19px", color: "#d7b87b"
-    }));
-    this.pointText = scene.add.text(18, 39, "", { fontFamily: "Arial", fontSize: "12px", color: "#d8d0c4" });
-    this.statsPanel.add(this.pointText);
-    this.statRows = [];
-    statDefinitions.forEach(([key, label, substats], index) => {
-      const y = 72 + index * 75;
-      const name = scene.add.text(18, y, "", { fontFamily: "Georgia, serif", fontSize: "14px", color: "#eadfcf" });
-      this.statsPanel.add(name);
-      const coreButton = this.button(this.statsPanel, 410, y - 3, 54, 25, "+ CORE", 0x49332b, () => {
-        if (this.scene.spendCorePoint(key)) this.refreshStats();
-      }, 10);
-      const subs = substats.map((substat, subIndex) => {
-        const x = 18 + subIndex * 145;
-        const text = scene.add.text(x, y + 27, "", {
-          fontFamily: "Arial", fontSize: "9px", color: "#aa9b8b"
-        });
-        this.statsPanel.add(text);
-        const button = this.button(this.statsPanel, x + 116, y + 25, 28, 20, "+", 0x332b33, () => {
-          if (this.scene.spendSubstat(key, substat)) this.refreshStats();
-        }, 12);
-        return { substat, text, button };
-      });
-      this.statRows.push({ key, label, name, coreButton, subs });
+    const root = document.querySelector("#game");
+    const overlay = document.createElement("div");
+    overlay.id = "attribute-screen";
+    overlay.innerHTML = `
+      <header>
+        <h2>BLOODLINE &amp; ATTRIBUTES</h2>
+        <div class="tabs">
+          <button data-tab="stats" class="active">5-Stat Tree</button>
+          <button data-tab="evolution">Evolution Paths</button>
+          <button class="close">X</button>
+        </div>
+      </header>
+      <div id="stats-view" class="stat-columns"></div>
+      <div id="evolution-view" class="evolution-view" style="display:none"></div>
+      <footer><span id="attribute-points"></span></footer>
+    `;
+    root.appendChild(overlay);
+    this.statsPanel = {
+      visible: false,
+      setVisible: (visible) => {
+        this.statsPanel.visible = visible;
+        overlay.classList.toggle("open", visible);
+      }
+    };
+    overlay.querySelector(".close").addEventListener("click", () => this.toggleStats());
+    overlay.querySelectorAll(".tabs button[data-tab]").forEach((button) => {
+      button.addEventListener("click", () => this.switchAttributeTab(button.dataset.tab));
     });
-    this.button(this.statsPanel, 450, 431, 42, 24, "X", 0x572d34, () => this.toggleStats(), 12);
-    ui.add(this.statsPanel);
+    this.buildStatColumns(overlay);
+    this.buildEvolutionView(overlay);
+  }
+
+  buildStatColumns(overlay) {
+    const view = overlay.querySelector("#stats-view");
+    const iconFrames = [8, 9, 10, 11, 12];
+    statDefinitions.forEach(([key, label, substats], index) => {
+      const column = document.createElement("section");
+      column.className = "stat-column core";
+      column.innerHTML = `
+        <canvas class="stat-icon" width="256" height="256"></canvas>
+        <h3>${label}</h3>
+        <div class="value" data-core="${key}">0</div>
+        <button data-core-button="${key}">+ CORE</button>
+        <div class="substats"></div>
+      `;
+      substats.forEach((substat) => {
+        const sub = document.createElement("div");
+        sub.className = "substat";
+        sub.dataset.tip = `${substat}: branch rank bonus`;
+        sub.innerHTML = `<span data-sub="${substat}">${substat} 0</span><button data-sub-button="${substat}">+ Upgrade</button>`;
+        column.querySelector(".substats").appendChild(sub);
+        sub.querySelector("[data-sub-button]").addEventListener("click", () => {
+          if (this.scene.spendSubstat(key, substat)) this.refreshStats();
+        });
+      });
+      column.querySelector("[data-core-button]").addEventListener("click", () => {
+        if (this.scene.spendCorePoint(key)) this.refreshStats();
+      });
+      view.appendChild(column);
+      this.drawStatIcon(column.querySelector("canvas"), iconFrames[index]);
+    });
+  }
+
+  drawStatIcon(canvas, frame) {
+    if (!this.scene.textures.exists("sheet10_icons")) return;
+    const source = this.scene.textures.get("sheet10_icons").getSourceImage();
+    const context = canvas.getContext("2d");
+    context.drawImage(source, (frame % 4) * 256, Math.floor(frame / 4) * 256, 256, 256, 0, 0, 256, 256);
+  }
+
+  buildEvolutionView(overlay) {
+    const view = overlay.querySelector("#evolution-view");
+    const player = this.scene.playerState;
+    const paths = [
+      ["Martial", 1],
+      ["Dark Alchemy", player.darkAlchemy],
+      ["Predatory", Math.max(player.substats["Blood Suck"], player.substats["Rending Claws"])]
+    ];
+    view.innerHTML = paths.map(([name, rank]) => `
+      <article class="evolution-card">
+        <h3>${name}</h3>
+        <p>${name === "Dark Alchemy" ? "Unlocks Plague Doctor at Lv. 3" : "Advance through combat and trials"}</p>
+        <div class="progress"><span style="width:${Math.min(100, rank * 33)}%"></span></div>
+        <strong>${rank} / 3</strong>
+      </article>
+    `).join("");
+  }
+
+  switchAttributeTab(tab) {
+    const overlay = document.querySelector("#attribute-screen");
+    overlay.querySelectorAll(".tabs button[data-tab]").forEach((button) =>
+      button.classList.toggle("active", button.dataset.tab === tab));
+    overlay.querySelector("#stats-view").style.display = tab === "stats" ? "grid" : "none";
+    overlay.querySelector("#evolution-view").style.display = tab === "evolution" ? "grid" : "none";
   }
 
   makeInteractionPanel() {
@@ -130,18 +203,24 @@ export default class HUD {
 
   refreshStats() {
     const player = this.scene.playerState;
-    this.pointText.setText(`Level ${player.level} · XP ${player.xp}/${player.nextXp} · Stat points: ${player.points}`);
-    this.statRows.forEach(({ key, label, name, coreButton, subs }) => {
-      name.setText(`${label}  ${player.stats[key]}`);
-      coreButton.background.setAlpha(player.points > 0 ? 1 : 0.45);
-      subs.forEach(({ substat, text, button }) => {
+    const overlay = document.querySelector("#attribute-screen");
+    overlay.querySelector("#attribute-points").textContent =
+      `Level ${player.level} · XP ${player.xp}/${player.nextXp} · Stat points: ${player.points}`;
+    statDefinitions.forEach(([key, , substats]) => {
+      overlay.querySelector(`[data-core="${key}"]`).textContent = player.stats[key];
+      const coreButton = overlay.querySelector(`[data-core-button="${key}"]`);
+      coreButton.disabled = player.points < 1;
+      substats.forEach((substat) => {
         const rank = player.substats[substat] ?? 0;
+        const text = overlay.querySelector(`[data-sub="${substat}"]`);
+        const button = overlay.querySelector(`[data-sub-button="${substat}"]`);
         const unlocked = player.stats[key] > 0;
-        text.setText(`${unlocked ? substat : "Locked"} ${rank}`);
-        text.setColor(unlocked ? "#c4a878" : "#776b70");
-        button.background.setAlpha(unlocked && player.points > 0 ? 1 : 0.4);
+        text.textContent = `${unlocked ? substat : "Locked"} ${rank}`;
+        text.style.color = unlocked ? "#c4a878" : "#776b70";
+        button.disabled = !unlocked || player.points < 1;
       });
     });
+    this.buildEvolutionView(overlay);
   }
 
   showInteraction(npc, actions) {

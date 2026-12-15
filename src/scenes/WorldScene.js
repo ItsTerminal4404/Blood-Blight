@@ -1,4 +1,6 @@
 import HUD from "../ui/HUD.js";
+import SpriteLoader from "../utils/SpriteLoader.js";
+import SoundFX from "../audio/SoundFX.js";
 
 const coreStatNames = ["vitality", "strength", "bloodline", "speed", "will"];
 
@@ -39,7 +41,13 @@ export default class WorldScene extends Phaser.Scene {
     this.lairLevel = 1;
   }
 
+  preload() {
+    SpriteLoader.preload(this);
+  }
+
   create() {
+    SpriteLoader.install(this);
+    this.soundFX = new SoundFX();
     this.physics.world.setBounds(0, 0, this.worldWidth, 650);
     this.cameras.main.setBounds(0, 0, this.worldWidth, 650);
     this.drawBackdrop();
@@ -74,12 +82,18 @@ export default class WorldScene extends Phaser.Scene {
     this.hud.showNotice(`${this.origin.name} · Explore, hunt, and test the village`);
     this.events.once("shutdown", () => {
       this.input.keyboard.removeAllListeners();
+      document.querySelector("#attribute-screen")?.remove();
+      document.querySelector(".mute-toggle")?.remove();
     });
   }
 
   drawBackdrop() {
-    const graphics = this.add.graphics();
-    graphics.fillGradientStyle(0x17141c, 0x17141c, 0x38313a, 0x241d24, 1);
+    this.bgNight = this.add.tileSprite(0, 0, 1100, 650, "bg-night")
+      .setOrigin(0).setScrollFactor(0).setDepth(-20).setAlpha(1);
+    this.bgDay = this.add.tileSprite(0, 0, 1100, 650, "bg-day")
+      .setOrigin(0).setScrollFactor(0).setDepth(-19).setAlpha(0);
+    const graphics = this.add.graphics().setDepth(-10);
+    graphics.fillGradientStyle(0x17141c, 0x17141c, 0x38313a, 0x241d24, 0.28);
     graphics.fillRect(0, 0, this.worldWidth, 650);
     for (let x = 0; x < this.worldWidth; x += 125) {
       const height = 100 + ((x * 19) % 120);
@@ -119,6 +133,12 @@ export default class WorldScene extends Phaser.Scene {
     this.add.text(58, 445, "COFFIN  ·  ALTAR", { fontSize: "11px", color: "#d7b87b" });
     this.add.text(324, 517, "ALCHEMY CAULDRON", { fontSize: "10px", color: "#91b5a8" });
     this.add.text(1850, 435, "HUMAN VILLAGE", { fontSize: "13px", color: "#d4aa83" });
+    if (this.textures.exists("sheet9_props")) {
+      [[90, 530, 0], [230, 530, 2], [357, 530, 3], [445, 560, 4], [92, 486, 11],
+       [1780, 560, 12], [2050, 560, 13], [2180, 560, 14], [360, 590, 15]]
+        .forEach(([x, y, frame]) => this.add.sprite(x, y, "sheet9_props", frame)
+          .setDisplaySize(54, 54).setDepth(-5).setAlpha(frame === 11 ? 0.9 : 1));
+    }
   }
 
   createTerrain() {
@@ -132,13 +152,27 @@ export default class WorldScene extends Phaser.Scene {
         this.physics.add.existing(platform, true);
         this.platforms.add(platform);
         this.add.rectangle(x, y - 10, width, 3, 0x8e715a);
+        if (this.textures.exists("sheet8_tileset")) {
+          for (let tileX = x - width / 2 + 24; tileX < x + width / 2; tileX += 48) {
+            this.add.sprite(tileX, y - 9, "sheet8_tileset", 0)
+              .setDisplaySize(48, 48).setDepth(-4);
+          }
+        }
       });
     this.physics.world.setBounds(0, 0, this.worldWidth, 650);
   }
 
   createPlayer() {
-    const color = Number.parseInt(this.origin.color.slice(1), 16);
-    this.player = this.add.rectangle(160, 560, 32, 48, color);
+    const sheetByOrigin = {
+      human: "sheet1_hero", vampire: "sheet1_hero", witch: "sheet1_hero",
+      necromancer: "sheet1_hero", werewolf: "sheet2_werewolf",
+      zombie: "sheet3_zombie", ghost: "sheet4_plague_doctor"
+    };
+    const sheet = sheetByOrigin[this.origin.id] ?? "sheet1_hero";
+    this.player = this.add.sprite(160, 560, sheet, 0).setDisplaySize(56, 56).setDepth(5);
+    const tint = { vampire: 0xcc3044, witch: 0xa66fd0, necromancer: 0x56a58d, ghost: 0x76cbd3 };
+    if (tint[this.origin.id]) this.player.setTint(tint[this.origin.id]);
+    this.player.setAlpha(this.origin.id === "ghost" ? 0.72 : 1);
     this.facing = 1;
     this.physics.add.existing(this.player);
     this.player.body.setSize(25, 45);
@@ -148,11 +182,14 @@ export default class WorldScene extends Phaser.Scene {
 
   createEnemies() {
     const entries = [
-      [700, "Bandit", 0x9a574c, 36], [925, "Bog Hound", 0x708052, 48],
-      [1215, "Bandit", 0x9a574c, 36], [1510, "Wraith", 0x778698, 32]
+      [700, "Bandit", "sheet7_enemies", 36], [925, "Bog Hound", "sheet7_enemies", 48],
+      [1215, "Bandit", "sheet7_enemies", 36], [1510, "Wraith", "sheet4_plague_doctor", 32]
     ];
-    entries.forEach(([x, name, color, hp], index) => {
-      const enemy = this.add.rectangle(x, 565, 31, 40, color);
+    entries.forEach(([x, name, sheet, hp], index) => {
+      const frame = name === "Bog Hound" ? 4 : name === "Wraith" ? 0 : 0;
+      const enemy = this.add.sprite(x, 565, sheet, frame).setDisplaySize(52, 52).setDepth(4);
+      if (name === "Wraith") enemy.setTint(0x76cbd3).setAlpha(0.8);
+      if (name === "Bandit" && this.anims.exists("bandit-idle")) enemy.play("bandit-idle");
       enemy.name = name;
       enemy.hp = hp;
       enemy.maxHp = hp;
@@ -172,7 +209,8 @@ export default class WorldScene extends Phaser.Scene {
       { x: 2140, name: "Guard", color: 0x9b5b58, description: "A watchful guard with one hand on the sword.", role: "guard" }
     ];
     entries.forEach((entry) => {
-      const npc = this.add.rectangle(entry.x, 570, 27, 44, entry.color);
+      const npc = this.add.sprite(entry.x, 570, "sheet5_villager", 0).setDisplaySize(48, 52).setDepth(4);
+      if (this.anims.exists("villager-idle")) npc.play("villager-idle");
       Object.assign(npc, entry, { servant: false });
       npc.label = this.add.text(entry.x, 536, entry.name, {
         fontFamily: "Arial", fontSize: "10px", color: "#e1c4a4"
@@ -213,8 +251,37 @@ export default class WorldScene extends Phaser.Scene {
     const right = this.cursors.right.isDown || this.keys.D.isDown;
     const speed = this.origin.id === "zombie" ? 92 : 165 + this.playerState.stats.speed * 8;
     this.player.body.setVelocityX(left ? -speed : right ? speed : 0);
-    if (left) this.facing = -1;
-    if (right) this.facing = 1;
+    const grounded = this.player.body.blocked.down || this.player.body.touching.down;
+    if (!grounded) this.wasGrounded = false;
+    if (grounded && this.wasGrounded === false) {
+      if (this.lastJumpTime) this.soundFX?.play("land");
+      this.wasGrounded = true;
+    }
+    if (grounded && (left || right)) {
+      this.footstepTimer = (this.footstepTimer ?? 0) - 16;
+      if (this.footstepTimer <= 0) {
+        this.soundFX?.play(this.player.x < 500 ? "footstep-stone" : "footstep-grass");
+        this.footstepTimer = 340;
+      }
+    }
+    if (left) { this.facing = -1; this.player.setFlipX(true); }
+    if (right) { this.facing = 1; this.player.setFlipX(false); }
+    if (!this.player.body.blocked.down && !this.player.body.touching.down) {
+      this.playPlayerAnimation("jump");
+    } else if (left || right) {
+      this.playPlayerAnimation("run");
+    } else {
+      this.playPlayerAnimation("idle");
+    }
+  }
+
+  playPlayerAnimation(action) {
+    const names = {
+      human: "hero", vampire: "hero", witch: "hero", necromancer: "hero",
+      werewolf: "werewolf", zombie: "zombie", ghost: "plague-doctor"
+    };
+    const key = `${names[this.origin.id] ?? "hero"}-${action}`;
+    if (this.anims.exists(key) && this.player.anims.currentAnim?.key !== key) this.player.play(key);
   }
 
   updateCycle(delta) {
@@ -224,6 +291,13 @@ export default class WorldScene extends Phaser.Scene {
       this.isDay = !this.isDay;
       this.hud?.showNotice(this.isDay ? "Dawn breaks · sunlight returns" : "Night falls · the shadows stir");
     }
+    const smooth = (value) => value * value * (3 - 2 * value);
+    const dayAlpha = this.isDay ? 1 - smooth(this.dayProgress) : smooth(this.dayProgress);
+    const nightAlpha = 1 - dayAlpha;
+    this.bgDay?.setAlpha(Phaser.Math.Clamp(dayAlpha, 0, 1));
+    this.bgNight?.setAlpha(Phaser.Math.Clamp(nightAlpha, 0, 1));
+    this.bgDay?.setTilePosition(this.cameras.main.scrollX * 0.18);
+    this.bgNight?.setTilePosition(this.cameras.main.scrollX * 0.12);
     this.sunZones?.forEach(({ beam, ray }) => {
       beam.setVisible(this.isDay);
       ray.setVisible(this.isDay);
@@ -232,10 +306,11 @@ export default class WorldScene extends Phaser.Scene {
 
   updateSunlight(delta) {
     if (!this.isDay || this.origin.id !== "vampire" || this.player.x < 520) return;
+    const resistance = this.playerState.substats["Pure Blood"] + this.playerState.substats.Daywalker;
+    if (resistance > 0) return;
     this.sunDamageTimer -= delta;
     const insideBeam = this.sunZones.some((zone) => Math.abs(this.player.x - zone.x) < zone.width + 12);
     if (insideBeam && this.sunDamageTimer <= 0) {
-      const resistance = this.playerState.substats["Pure Blood"] + this.playerState.substats.Daywalker;
       const damage = Math.max(1, 8 - resistance * 2);
       this.playerState.health = Math.max(0, this.playerState.health - damage);
       this.sunDamageTimer = 1000;
@@ -288,6 +363,8 @@ export default class WorldScene extends Phaser.Scene {
     if (this.player.body.blocked.down || this.player.body.touching.down) {
       const jumpHeight = this.origin.id === "ghost" ? -430 : -370;
       this.player.body.setVelocityY(jumpHeight);
+      this.lastJumpTime = this.time.now;
+      this.soundFX?.play("jump");
     }
   }
 
@@ -298,12 +375,14 @@ export default class WorldScene extends Phaser.Scene {
     const multiplier = this.playerState.substats["Bat / Mist Form"] ? 2 : 1.5;
     this.playerState.essence -= 5;
     this.player.body.setVelocityX(direction * 360 * multiplier);
+    this.soundFX?.play("dash");
   }
 
   attack() {
     if (this.raidActive || this.hud.statsPanel.visible || this.hud.interactionPanel.visible || this.time.now - this.lastAttack < 430) return;
     this.lastAttack = this.time.now;
     const feedAttack = this.origin.id === "vampire";
+    this.soundFX?.play(feedAttack ? "bite" : this.origin.id === "witch" ? "magic" : "slash");
     const damage = 16 + this.playerState.stats.strength * 2 +
       this.playerState.substats["Rending Claws"] * 5 + this.playerState.substats["Brute Force"] * 4;
     const target = this.enemies.find((enemy) => enemy.active &&
@@ -388,6 +467,8 @@ export default class WorldScene extends Phaser.Scene {
       this.playerState.potions += 1;
       this.playerState.health = Math.min(this.playerState.maxHealth, this.playerState.health + 30);
       this.hud.showNotice(`${npc.name} trades a tonic · health restored`);
+      this.soundFX?.play("coin");
+      this.soundFX?.play("gulp");
     } else {
       this.hud.showNotice("You need 10 essence for a tonic");
     }
@@ -404,6 +485,8 @@ export default class WorldScene extends Phaser.Scene {
     this.village.trust = Phaser.Math.Clamp(this.village.trust - 18, 0, 100);
     this.village.dread = Phaser.Math.Clamp(this.village.dread + 18, 0, 100);
     this.village.threat = Math.min(100, this.village.threat + 22);
+    this.soundFX?.play("bite");
+    this.soundFX?.play("gasp");
     this.hud.showNotice(`You drain ${npc.name} · village dread rises`);
     this.hud.hideInteraction();
   }
@@ -417,7 +500,7 @@ export default class WorldScene extends Phaser.Scene {
     if (!this.canTurnServant()) return;
     npc.servant = true;
     npc.label.setText(`${npc.name} · Servant`);
-    npc.setFillStyle(0x694957);
+    npc.setTint(0x694957);
     this.servants.push(npc);
     this.village.trust = Phaser.Math.Clamp(this.village.trust - 10, 0, 100);
     this.village.dread = Phaser.Math.Clamp(this.village.dread + 14, 0, 100);
@@ -445,6 +528,7 @@ export default class WorldScene extends Phaser.Scene {
     this.playerState.darkAlchemy = Math.min(3, this.playerState.darkAlchemy + 1);
     this.gainXp(35);
     this.checkEvolution();
+    this.soundFX?.play("brew");
     this.hud.showNotice(this.playerState.evolutionUnlocked
       ? "Plague Doctor evolution unlocked!"
       : `Potion brewed · Dark Alchemy Lv. ${this.playerState.darkAlchemy}`);
@@ -493,6 +577,7 @@ export default class WorldScene extends Phaser.Scene {
       player.points += 1;
       player.nextXp = 100 + (player.level - 1) * 50;
       this.hud.showNotice(`Level ${player.level} · 1 stat point gained`);
+      this.soundFX?.play("level");
     }
   }
 
@@ -516,6 +601,7 @@ export default class WorldScene extends Phaser.Scene {
   beginRaid() {
     this.raidActive = true;
     this.physics.world.pause();
+    this.soundFX?.play("horn");
     const power = 35 + this.village.threat;
     const defense = this.lairLevel * 25 + this.servants.length * 18 + this.playerState.stats.will * 2;
     this.raidPower = power;
@@ -543,7 +629,7 @@ export default class WorldScene extends Phaser.Scene {
         if (lost?.servant) {
           lost.servant = false;
           lost.label.setText(lost.name);
-          lost.setFillStyle(lost.color);
+          lost.clearTint();
         }
       }
       this.hud.showNotice(`Raid broke through · ${losses} servant${losses === 1 ? "" : "s"} lost`);
